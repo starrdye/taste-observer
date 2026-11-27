@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>taste-observer demo</title>
+<style>
+:root{--fg:#e8e8ea;--mut:#a4a4ad;--acc:#e3b341;--bd:#3a3a44;--card:#1c1c20}
+*{box-sizing:border-box}
+html{background:#121214}body{margin:0;padding:14px 18px;font:14px/1.45 var(--font-sans,Outfit,system-ui,sans-serif);color:var(--fg);background:#121214}
+.wrap{max-width:1100px;padding:6px 2px}
+h1{font-size:19px;margin:0 0 2px} h2{font-size:15px;margin:0 0 4px;color:var(--acc)}
+p.sub{margin:0 0 10px;color:var(--mut)} .note{color:var(--mut);font-size:12.5px;margin:6px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px} @media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--card)}
+.row{display:flex;align-items:center;gap:10px;margin:5px 0;flex-wrap:wrap}
+.row label{min-width:150px;color:var(--mut)} .row output{min-width:86px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--acc)} select,button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--bd);border-radius:8px;padding:3px 9px;cursor:pointer}
+button:hover{border-color:var(--acc)} svg{width:100%;height:auto;display:block}
+.kv span{color:var(--mut)}.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-variant-numeric:tabular-nums;margin-top:6px} .kv b{color:var(--acc);font-weight:600}
+.pill{display:inline-block;border:1px solid var(--bd);border-radius:999px;padding:1px 9px;font-size:12px;margin-left:6px}
+.ok{color:#3fb950;border-color:#3fb950} .no{color:#f0883e;border-color:#f0883e}
+.legend span{margin-right:12px;font-size:12.5px;color:var(--mut)} .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+</style></head><body><div class="wrap">
+<h1>taste-observer <span class="pill">v0.1 · research code</span></h1>
+<p class="sub">Peripheral taste only (tongue, receptors, observer). It is not validated against human data and does not predict how food tastes. Every number below is computed by the package or by a JavaScript port that is tested against it.</p>
+
+<div class="card">
+  <h2>1 · A tastant diffuses into the tongue surface</h2>
+  <div class="row"><label>time after the sip starts</label><input id="t_time" type="range" min="0" max="6" step="1" value="3"><output id="t_time_o"></output></div>
+  <svg id="c_trans" viewBox="0 0 620 230"></svg>
+  <div class="legend"><span><i style="background:#e3b341"></i>solver (taste_observer.transport)</span><span><i style="background:#7aa2f7"></i>closed-form solution</span></div>
+  <div class="kv" id="t_kv"></div>
+  <p class="note">Illustrative inputs, my choices and not from a source: diffusivity 1e-9 m²/s, a 600 µm layer, the surface held at the sip's concentration (the sip-and-hold set-up of Wu and Zhao 2020). This is a plain diffusion solver, not a reproduction of their porous-medium model.</p>
+</div>
+
+<div class="card">
+  <h2>2 · One person's receptors: a sensor bank with per-person gain</h2>
+  <div class="grid"><div>
+    <div class="row"><label>taste quality</label><select id="p_q"><option>sweet</option><option>sour</option><option>salty</option><option>bitter</option></select></div>
+    <div class="row"><label>taste pores per cm²</label><input id="p_pores" type="range" min="36" max="511" step="1" value="193"><output id="p_pores_o"></output></div>
+    <div class="row"><label>receptor gain</label><input id="p_gain" type="range" min="0.25" max="2" step="0.05" value="1"><output id="p_gain_o"></output></div>
+    <div class="row"><label>concentration (mM, log)</label><input id="p_c" type="range" min="-3" max="3" step="0.05" value="0"><output id="p_c_o"></output></div>
+    <div class="row"><button id="p_draw">draw a noisy count</button><span id="p_draw_o" class="note"></span></div>
+    <div class="kv" id="p_kv"></div>
+  </div><div><svg id="c_dose" viewBox="0 0 520 300"></svg>
+    <div class="legend"><span><i style="background:#9a9aa3"></i>reference person (mean pores, gain 1)</span><span><i style="background:#e3b341"></i>this person</span></div></div></div>
+  <p class="note">Published ranges: 36 to 511 pores/cm² between 10 people (Miller and Reedy 1990). The model makes the count proportional to pores × gain by construction. Large studies found papilla density did not predict intensity ratings (Robino 2022, n = 1,117), so the density slider is a hypothesis, not a finding. The model's d′ = 1 threshold sits far below the published human threshold for the same taste: the model has no internal noise or decision criterion, so its detector is far more sensitive than a person.</p>
+</div>
+
+<div class="card">
+  <h2>3 · Mixtures: does receptor-level competition explain "sweet is suppressed least"?</h2>
+  <div class="grid"><div>
+    <p class="note" style="margin-top:0">Published (Green et al. 2010): in a sucrose + salt + acid + quinine mixture, sweetness was suppressed up to 42.7 %, the others 83 to 86 %. Below, you choose how strongly each taste suppresses the others. Strengths are free inputs, not measurements.</p>
+    <div class="row"><label>sweet suppresses others</label><input id="s_sweet" type="range" min="0" max="5" step="0.1" value="1"><output id="s_sweet_o"></output></div>
+    <div class="row"><label>sour suppresses others</label><input id="s_sour" type="range" min="0" max="5" step="0.1" value="1"><output id="s_sour_o"></output></div>
+    <div class="row"><label>salty suppresses others</label><input id="s_salty" type="range" min="0" max="5" step="0.1" value="1"><output id="s_salty_o"></output></div>
+    <div class="row"><label>bitter suppresses others</label><input id="s_bitter" type="range" min="0" max="5" step="0.1" value="1"><output id="s_bitter_o"></output></div>
+    <div class="row"><button id="s_reset">all equal (1)</button><button id="s_try">set sweet strong, others weak</button></div>
+    <div class="kv" id="s_kv"></div>
+  </div><div><svg id="c_mix" viewBox="0 0 520 300"></svg>
+    <div class="legend"><span><i style="background:#e3b341"></i>model</span><span><i style="background:#7aa2f7"></i>published</span></div></div></div>
+  <p class="note" id="s_stat"></p>
+</div>
+</div>
+<script>
+/*DATA*/
+/*CORE*/
+(function(){
+"use strict";
+var T=window.TasteCore, D=DATA, Q=T.QUALS, $=function(id){return document.getElementById(id);};
+var NS="http://www.w3.org/2000/svg";
+function fmt(x,d){ if(!isFinite(x)) return x>0?"∞":"–"; var a=Math.abs(x); if(a!==0&&(a<0.01||a>=1e4)) return x.toExponential(2); return x.toFixed(d===undefined?(a<10?3:a<100?2:1):d); }
+function svg(el,html){ el.innerHTML=html; }
+function lin(v,a,b,A,B){ return A+(v-a)/(b-a)*(B-A); }
+function path(pts){ return pts.map(function(p,i){return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1);}).join(" "); }
+var FG="var(--fg)", MUT="var(--mut)", BD="var(--bd)";
+
+/* ---------- panel 1: transport ---------- */
+var P=D.transport, tsel=$("t_time");
+function drawTrans(){
+  var i=+tsel.value, t=P.times[i], pr=P.profiles[String(t)];
+  $("t_time_o").textContent=t+" s";
+  var W=620,H=230,L=46,R=10,Tp=10,B=34, xs=P.x_um, xmax=xs[xs.length-1];
+  var s='<rect x="'+L+'" y="'+Tp+'" width="'+(W-L-R)+'" height="'+(H-Tp-B)+'" fill="none" stroke="'+BD+'"/>';
+  [0,0.25,0.5,0.75,1].forEach(function(v){var y=lin(v,0,1,H-B,Tp);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="'+BD+'" stroke-dasharray="2 4"/><text x="'+(L-6)+'" y="'+(y+4)+'" fill="'+MUT+'" font-size="11" text-anchor="end">'+v+'</text>';});
+  [0,100,200,300,400,500,600].forEach(function(v){var x=lin(v,0,xmax,L,W-R);s+='<text x="'+x+'" y="'+(H-B+16)+'" fill="'+MUT+'" font-size="11" text-anchor="middle">'+v+'</text>';});
+  s+='<text x="'+((L+W-R)/2)+'" y="'+(H-4)+'" fill="'+MUT+'" font-size="11.5" text-anchor="middle">depth below the surface (µm)</text><text transform="rotate(-90)" x="'+(-(Tp+H-B)/2)+'" y="12" fill="'+MUT+'" font-size="11.5" text-anchor="middle">concentration ÷ sip concentration</text>';
+  var ex=xs.map(function(x,j){return [lin(x,0,xmax,L,W-R),lin(pr.exact[j],0,1,H-B,Tp)];}), nu=xs.map(function(x,j){return [lin(x,0,xmax,L,W-R),lin(pr.num[j],0,1,H-B,Tp)];});
+  s+='<path d="'+path(ex)+'" fill="none" stroke="#7aa2f7" stroke-width="3" opacity=".9"/><path d="'+path(nu)+'" fill="none" stroke="#e3b341" stroke-width="2" stroke-dasharray="5 3"/>';
+  var xd=lin(P.depth_um,0,xmax,L,W-R); s+='<line x1="'+xd+'" x2="'+xd+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="'+MUT+'" stroke-dasharray="1 3"/><text x="'+(xd+4)+'" y="'+(Tp+12)+'" fill="'+MUT+'" font-size="10.5">'+P.depth_um+' µm</text>';
+  svg($("c_trans"),s);
+  var k=P.series_t.findIndex(function(v){return v>=t;}); if(k<0)k=P.series_t.length-1;
+  var tt=1e-6*P.depth_um*P.depth_um/ P.D*1e-6*1e6; // L²/D in seconds, L in m
+  var Lm=P.depth_um*1e-6, tc=Lm*Lm/P.D;
+  var late=pr.closed_end>1e-4;
+  $("t_kv").innerHTML='<span>solver vs closed form, largest difference</span><b>'+fmt(pr.max_err,4)+' of the sip concentration</b>'+
+    '<span>expected from the layer\'s closed end alone</span><b>'+fmt(pr.closed_end,4)+(late?'  (the front has reached the end: the comparison no longer applies)':'  (negligible)')+'</b>'+
+    '<span>at '+P.depth_um+' µm depth now</span><b>'+fmt(P.series_c[k],3)+' of the sip concentration</b>'+
+    '<span>diffusion time to '+P.depth_um+' µm (L²/D)</span><b>'+fmt(tc,2)+' s</b>';
+}
+tsel.addEventListener("input",drawTrans);
+
+/* ---------- panel 2: one person ---------- */
+function pk(q){return D.bank_k[q];}
+var refPores=D.pores.mean, area=1, win=1, peak=D.peak;
+function drawDose(){
+  var q=$("p_q").value, pores=+$("p_pores").value, gain=+$("p_gain").value, c=Math.pow(10,+$("p_c").value);
+  $("p_pores_o").textContent=pores+" /cm²"; $("p_gain_o").textContent=gain.toFixed(2); $("p_c_o").textContent=fmt(c)+" mM";
+  var k=pk(q), mu=T.meanRate(c,k,pores,gain,area,peak)*win, muRef=T.meanRate(c,k,refPores,1,area,peak)*win;
+  var thr=T.detectionThreshold(k,pores,gain,area,peak,win,1,0), thrRef=T.detectionThreshold(k,refPores,1,area,peak,win,1,0), pub=D.thr_pub[q];
+  var W=520,H=300,L=52,R=12,Tp=12,B=40, xmin=-3,xmax=3, cap=pores*gain*peak*win, capRef=refPores*peak*win;
+  var ymin=-2, ymax=Math.ceil(Math.log10(Math.max(cap,capRef)))+0.2;
+  function X(lc){return lin(lc,xmin,xmax,L,W-R);} function Y(v){return lin(Math.log10(Math.max(v,1e-9)),ymin,ymax,H-B,Tp);}
+  var s='<rect x="'+L+'" y="'+Tp+'" width="'+(W-L-R)+'" height="'+(H-Tp-B)+'" fill="none" stroke="'+BD+'"/>';
+  for(var e=xmin;e<=xmax;e++){s+='<text x="'+X(e)+'" y="'+(H-B+16)+'" fill="'+MUT+'" font-size="11" text-anchor="middle">1e'+e+'</text><line x1="'+X(e)+'" x2="'+X(e)+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="'+BD+'" stroke-dasharray="2 4"/>';}
+  for(var e2=Math.ceil(ymin);e2<=Math.floor(ymax);e2++){s+='<text x="'+(L-6)+'" y="'+(Y(Math.pow(10,e2))+4)+'" fill="'+MUT+'" font-size="11" text-anchor="end">1e'+e2+'</text><line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(Math.pow(10,e2))+'" y2="'+Y(Math.pow(10,e2))+'" stroke="'+BD+'" stroke-dasharray="2 4"/>';}
+  s+='<text x="'+((L+W-R)/2)+'" y="'+(H-6)+'" fill="'+MUT+'" font-size="11.5" text-anchor="middle">concentration (mM)</text><text transform="rotate(-90)" x="'+(-(Tp+H-B)/2)+'" y="14" fill="'+MUT+'" font-size="11.5" text-anchor="middle">expected events in 1 s over 1 cm²</text>';
+  function curve(po,ga){var pts=[];for(var lc=xmin;lc<=xmax+1e-9;lc+=0.05){pts.push([X(lc),Y(T.meanRate(Math.pow(10,lc),k,po,ga,area,peak)*win)]);}return pts;}
+  s+='<path d="'+path(curve(refPores,1))+'" fill="none" stroke="#9a9aa3" stroke-width="2"/><path d="'+path(curve(pores,gain))+'" fill="none" stroke="#e3b341" stroke-width="2.5"/>';
+  if(isFinite(pub)&&pub>0){var xp=X(Math.log10(pub)); s+='<line x1="'+xp+'" x2="'+xp+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="#f0883e" stroke-dasharray="4 3"/><text x="'+(xp+4)+'" y="'+(Tp+12)+'" fill="#f0883e" font-size="10.5">published detection threshold</text>';}
+  if(isFinite(thr)&&thr>0){var xt=X(Math.log10(thr)); s+='<line x1="'+xt+'" x2="'+xt+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="#e3b341" stroke-dasharray="1 3"/><text x="'+(xt+4)+'" y="'+(Tp+26)+'" fill="#e3b341" font-size="10.5">model d′=1</text>';}
+  var xc=X(Math.log10(c)); s+='<circle cx="'+xc+'" cy="'+Y(mu)+'" r="5" fill="#e3b341"/>';
+  svg($("c_dose"),s);
+  $("p_kv").innerHTML='<span>expected events in 1 s</span><b>'+fmt(mu,2)+'</b><span>same, reference person</span><b>'+fmt(muRef,2)+'</b><span>ratio (this ÷ reference)</span><b>'+fmt(mu/muRef,2)+'×  = pores × gain</b>'+
+    '<span>model detection threshold (d′ = 1)</span><b>'+fmt(thr)+' mM</b><span>published human threshold</span><b>'+fmt(pub)+' mM</b><span>model is more sensitive by</span><b>'+(isFinite(thr)&&thr>0?fmt(pub/thr,0)+'×':'–')+'</b>';
+}
+var rnd=function(){return Math.random();};
+$("p_draw").addEventListener("click",function(){
+  var q=$("p_q").value, pores=+$("p_pores").value, gain=+$("p_gain").value, c=Math.pow(10,+$("p_c").value);
+  var mu=T.meanRate(c,pk(q),pores,gain,area,peak)*win, a=[],i; for(i=0;i<5;i++) a.push(T.poisson(mu,rnd));
+  $("p_draw_o").textContent="five draws at mean "+fmt(mu,2)+": "+a.join(", ")+"  (Poisson: variance equals the mean)";
+});
+["p_q","p_pores","p_gain","p_c"].forEach(function(id){$(id).addEventListener("input",drawDose);});
+
+/* ---------- panel 3: mixtures ---------- */
+var drives={}; Q.forEach(function(q){drives[q]=T.hill(D.stim[q],pk(q));});
+function strengths(){var s={}; Q.forEach(function(q){s[q]=+$("s_"+q).value;}); return s;}
+function drawMix(){
+  var st=strengths(); Q.forEach(function(q){$("s_"+q+"_o").textContent=st[q].toFixed(1);});
+  var sp={}; Q.forEach(function(q){sp[q]=T.suppressionPct(drives,st,q);});
+  var W=520,H=300,L=50,R=12,Tp=14,B=48, bw=(W-L-R)/Q.length;
+  var s='<rect x="'+L+'" y="'+Tp+'" width="'+(W-L-R)+'" height="'+(H-Tp-B)+'" fill="none" stroke="'+BD+'"/>';
+  [0,25,50,75,100].forEach(function(v){var y=lin(v,0,100,H-B,Tp);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="'+BD+'" stroke-dasharray="2 4"/><text x="'+(L-6)+'" y="'+(y+4)+'" fill="'+MUT+'" font-size="11" text-anchor="end">'+v+'</text>';});
+  s+='<text transform="rotate(-90)" x="'+(-(Tp+H-B)/2)+'" y="13" fill="'+MUT+'" font-size="11.5" text-anchor="middle">suppression in the 4-taste mixture (%)</text>';
+  Q.forEach(function(q,i){
+    var x0=L+i*bw+bw*0.14, w=bw*0.34, ym=lin(sp[q],0,100,H-B,Tp), yp=lin(D.published[q],0,100,H-B,Tp);
+    s+='<rect x="'+x0+'" y="'+ym+'" width="'+w+'" height="'+(H-B-ym)+'" fill="#e3b341" opacity=".9"/><rect x="'+(x0+w+4)+'" y="'+yp+'" width="'+w+'" height="'+(H-B-yp)+'" fill="#7aa2f7" opacity=".9"/>';
+    s+='<text x="'+(x0+w/2)+'" y="'+(ym-4)+'" fill="'+FG+'" font-size="10.5" text-anchor="middle">'+sp[q].toFixed(0)+'</text><text x="'+(x0+w+4+w/2)+'" y="'+(yp-4)+'" fill="'+FG+'" font-size="10.5" text-anchor="middle">'+D.published[q].toFixed(1)+'</text>';
+    s+='<text x="'+(L+i*bw+bw/2)+'" y="'+(H-B+16)+'" fill="'+FG+'" font-size="12" text-anchor="middle">'+q+'</text>';
+  });
+  svg($("c_mix"),s);
+  var least=T.sweetStrictlyLeast(sp), ra=T.rankAgreement(sp,D.published);
+  var mae=Q.reduce(function(a,q){return a+Math.abs(sp[q]-D.published[q]);},0)/Q.length;
+  $("s_kv").innerHTML='<span>sweet strictly least suppressed?</span><b>'+(least?'<span class="pill ok">yes</span>':'<span class="pill no">no</span>')+'</b><span>rank agreement with published</span><b>'+(isNaN(ra)?'none (all model values tied)':ra.toFixed(2))+'</b><span>mean absolute error</span><b>'+mae.toFixed(1)+' percentage points</b>';
+}
+Q.forEach(function(q){$("s_"+q).addEventListener("input",drawMix);});
+$("s_reset").addEventListener("click",function(){Q.forEach(function(q){$("s_"+q).value=1;});drawMix();});
+$("s_try").addEventListener("click",function(){Q.forEach(function(q){$("s_"+q).value=(q==="sweet"?3:0.5);});drawMix();});
+var m=D.mixture;
+$("s_stat").innerHTML='<b>The result that matters:</b> with strengths drawn at random (uniform 0 to 5, '+m.n+' draws, computed at build time), sweet came out strictly least suppressed in <b>'+m.sweet_least_pct.toFixed(1)+'%</b> of draws (chance for one of four tastes: 25%), and the full published ordering of all four in <b>'+m.same_order_pct.toFixed(1)+'%</b> (chance: 4.2%). You can dial in strengths that match, but they are free inputs, so that is fitting, not an explanation. Independent channels predict 0% suppression; a symmetric shared pool predicts '+m.symmetric.sweet.toFixed(0)+'% for every taste.';
+
+drawTrans(); drawDose(); drawMix();
+})();
+</script></body></html>
