@@ -103,3 +103,17 @@ def test_pulsed_stimulus_gives_higher_peak_deep_in_the_tissue_than_a_slow_pulse_
         deep = h[k:, 20]                                  # 40 um deep, after 10 s
         swings[f] = deep.max() - deep.min()
     assert swings[0.2] > swings[2.0]
+
+
+def test_a_gap_to_the_infinite_layer_solution_is_explained_by_the_closed_end():
+    """The demo shows solver-versus-closed-form differences; at long times the front reaches the closed end of a finite layer and the
+    infinite-layer closed form stops applying. The gap must match erfc(L / (2 sqrt(D t))), which is what the demo prints."""
+    d, dx, dt, cells = 1e-9, 2e-6, 0.002, 300
+    L = cells * dx
+    h = tr.diffuse_1d(np.zeros(cells), d, dx, dt, int(16 / dt), surface=lambda t: 1.0)
+    x = (np.arange(cells) + 0.5) * dx
+    gap = np.max(np.abs(h[-1] - tr.semi_infinite_erfc(x, 16.0, d, 1.0)))
+    predicted = math.erfc(L / (2 * math.sqrt(d * 16.0)))
+    assert gap == pytest.approx(predicted, rel=0.05)
+    early = np.max(np.abs(h[int(2 / dt)] - tr.semi_infinite_erfc(x, 2.0, d, 1.0)))
+    assert early < 1e-3 and predicted > early * 3
