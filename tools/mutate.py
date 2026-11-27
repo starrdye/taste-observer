@@ -49,6 +49,20 @@ M = [
 ]
 
 
+JS = [  # (file under demo/, old, new, what it breaks)  -- the JavaScript port must be pinned by tests/test_demo_core.py
+    ("core.js", "return cn / (cn + Math.pow(k, n));", "return cn / (cn + k);", "JS Hill ignores n"),
+    ("core.js", "return pores * area * gain * peak * hill(c, k, n);", "return pores * area * peak * hill(c, k, n);", "JS rate ignores gain"),
+    ("core.js", "return 2 * (Math.sqrt(muSignal) - Math.sqrt(muBackground));", "return (Math.sqrt(muSignal) - Math.sqrt(muBackground));", "JS d-prime missing factor 2"),
+    ("core.js", "var need = Math.pow(d / 2 + Math.sqrt(bg), 2) - bg;", "var need = Math.pow(d / 2, 2);", "JS threshold ignores the background"),
+    ("core.js", "return k * Math.pow(h / (1 - h), 1 / n);", "return k * (h / (1 - h));", "JS threshold ignores n"),
+    ("core.js", "return 100 * others / (1 + others);", "return 100 * others;", "JS suppression formula changed"),
+    ("core.js", "if (q !== \"sweet\") continue;".replace("q !== ", "q === "), "if (q === \"sour\") continue;", "JS sweet check skips the wrong quality"),
+    ("core.js", "if (j !== q) others += strength[j] * drives[j];", "others += strength[j] * drives[j];", "JS: a taste suppresses itself"),
+    ("core.js", "if (!(s < v - relTol * Math.max(1, Math.abs(v)))) return false;", "if (!(s <= v)) return false;", "JS: a tie counted as sweet least"),
+    ("core.js", "if (spread <= 1e-9 * Math.max(1, Math.max.apply(null, vals.map(Math.abs)))) return NaN;", "if (false) return NaN;", "JS: tied model not reported as NaN"),
+]
+
+
 def run_tests():
     return subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=ROOT, capture_output=True, text=True)
 
@@ -75,7 +89,26 @@ def main():
         if not ok:
             survived.append(why)
         print(("caught   " if ok else "SURVIVED ") + why)
-    print(f"\n{caught} of {len(M)} mutations caught")
+    total = len(M)
+    for f, old, new, why in JS:
+        p = ROOT / "demo" / f
+        src = p.read_text()
+        total += 1
+        if src.count(old) != 1:
+            print(f"SKIP (pattern count {src.count(old)}): {why}")
+            survived.append(why + " [pattern]")
+            continue
+        try:
+            p.write_text(src.replace(old, new))
+            r = run_tests()
+        finally:
+            p.write_text(src)
+        ok = r.returncode != 0
+        caught += ok
+        if not ok:
+            survived.append(why)
+        print(("caught   " if ok else "SURVIVED ") + why)
+    print(f"\n{caught} of {total} mutations caught")
     if survived:
         print("survivors:", survived)
     return 0 if not survived else 1

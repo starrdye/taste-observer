@@ -27,10 +27,14 @@ untuned strengths does no better than chance here.** That is a negative result a
 ## Quick start
 ```
 pip install numpy pytest
-python -m pytest -q                      # 59 tests
-python tools/mutate.py                   # breaks one rule at a time; the tests must fail for each (39 of 39 when last run)
+python -m pytest -q                      # 62 tests
+python tools/mutate.py                   # breaks one rule at a time; the tests must fail for each (49 of 49 when last run)
 PYTHONPATH=. python examples/mixture_suppression.py
+PYTHONPATH=. python examples/build_demo.py && open demo/index.html   # interactive demo, no network needed
 ```
+
+## Demo
+`demo/index.html` is one self-contained page: scrub a tastant diffusing into the tongue surface (solver against the closed form), change a person's pore density and receptor gain and watch the response and detection threshold, and try mixture strengths against the published suppression. Its maths (`demo/core.js`) is tested against the Python package, so the two cannot drift apart. The demo's diffusivity and layer thickness are illustrative choices, not from a source, and the page says so.
 
 ## Limits you should know about
 - No umami: no usable exponent source was found, so asking for one raises an error instead of returning a guess.

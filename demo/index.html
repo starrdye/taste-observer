@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>taste-observer demo</title>
+<style>
+:root{--fg:#e8e8ea;--mut:#a4a4ad;--acc:#e3b341;--bd:#3a3a44;--card:#1c1c20}
+*{box-sizing:border-box}
+html{background:#121214}body{margin:0;padding:14px 18px;font:14px/1.45 var(--font-sans,Outfit,system-ui,sans-serif);color:var(--fg);background:#121214}
+.wrap{max-width:1100px;padding:6px 2px}
+h1{font-size:19px;margin:0 0 2px} h2{font-size:15px;margin:0 0 4px;color:var(--acc)}
+p.sub{margin:0 0 10px;color:var(--mut)} .note{color:var(--mut);font-size:12.5px;margin:6px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px} @media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--card)}
+.row{display:flex;align-items:center;gap:10px;margin:5px 0;flex-wrap:wrap}
+.row label{min-width:150px;color:var(--mut)} .row output{min-width:86px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--acc)} select,button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--bd);border-radius:8px;padding:3px 9px;cursor:pointer}
+button:hover{border-color:var(--acc)} svg{width:100%;height:auto;display:block}
+.kv span{color:var(--mut)}.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-variant-numeric:tabular-nums;margin-top:6px} .kv b{color:var(--acc);font-weight:600}
+.pill{display:inline-block;border:1px solid var(--bd);border-radius:999px;padding:1px 9px;font-size:12px;margin-left:6px}
+.ok{color:#3fb950;border-color:#3fb950} .no{color:#f0883e;border-color:#f0883e}
+.legend span{margin-right:12px;font-size:12.5px;color:var(--mut)} .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+</style></head><body><div class="wrap">
+<h1>taste-observer <span class="pill">v0.1 · research code</span></h1>
+<p class="sub">Peripheral taste only (tongue, receptors, observer). It is not validated against human data and does not predict how food tastes. Every number below is computed by the package or by a JavaScript port that is tested against it.</p>
+
+<div class="card">
+  <h2>1 · A tastant diffuses into the tongue surface</h2>
+  <div class="row"><label>time after the sip starts</label><input id="t_time" type="range" min="0" max="6" step="1" value="3"><output id="t_time_o"></output></div>
+  <svg id="c_trans" viewBox="0 0 620 230"></svg>
+  <div class="legend"><span><i style="background:#e3b341"></i>solver (taste_observer.transport)</span><span><i style="background:#7aa2f7"></i>closed-form solution</span></div>
+  <div class="kv" id="t_kv"></div>
+  <p class="note">Illustrative inputs, my choices and not from a source: diffusivity 1e-9 m²/s, a 600 µm layer, the surface held at the sip's concentration (the sip-and-hold set-up of Wu and Zhao 2020). This is a plain diffusion solver, not a reproduction of their porous-medium model.</p>
+</div>
+
+<div class="card">
+  <h2>2 · One person's receptors: a sensor bank with per-person gain</h2>
+  <div class="grid"><div>
+    <div class="row"><label>taste quality</label><select id="p_q"><option>sweet</option><option>sour</option><option>salty</option><option>bitter</option></select></div>
+    <div class="row"><label>taste pores per cm²</label><input id="p_pores" type="range" min="36" max="511" step="1" value="193"><output id="p_pores_o"></output></div>
+    <div class="row"><label>receptor gain</label><input id="p_gain" type="range" min="0.25" max="2" step="0.05" value="1"><output id="p_gain_o"></output></div>
+    <div class="row"><label>concentration (mM, log)</label><input id="p_c" type="range" min="-3" max="3" step="0.05" value="0"><output id="p_c_o"></output></div>
+    <div class="row"><button id="p_draw">draw a noisy count</button><span id="p_draw_o" class="note"></span></div>
+    <div class="kv" id="p_kv"></div>
+  </div><div><svg id="c_dose" viewBox="0 0 520 300"></svg>
+    <div class="legend"><span><i style="background:#9a9aa3"></i>reference person (mean pores, gain 1)</span><span><i style="background:#e3b341"></i>this person</span></div></div></div>
+  <p class="note">Published ranges: 36 to 511 pores/cm² between 10 people (Miller and Reedy 1990). The model makes the count proportional to pores × gain by construction. Large studies found papilla density did not predict intensity ratings (Robino 2022, n = 1,117), so the density slider is a hypothesis, not a finding. The model's d′ = 1 threshold sits far below the published human threshold for the same taste: the model has no internal noise or decision criterion, so its detector is far more sensitive than a person.</p>
+</div>
+
+<div class="card">
+  <h2>3 · Mixtures: does receptor-level competition explain "sweet is suppressed least"?</h2>
+  <div class="grid"><div>
+    <p class="note" style="margin-top:0">Published (Green et al. 2010): in a sucrose + salt + acid + quinine mixture, sweetness was suppressed up to 42.7 %, the others 83 to 86 %. Below, you choose how strongly each taste suppresses the others. Strengths are free inputs, not measurements.</p>
+    <div class="row"><label>sweet suppresses others</label><input id="s_sweet" type="range" min="0" max="5" step="0.1" value="1"><output id="s_sweet_o"></output></div>
+    <div class="row"><label>sour suppresses others</label><input id="s_sour" type="range" min="0" max="5" step="0.1" value="1"><output id="s_sour_o"></output></div>
+    <div class="row"><label>salty suppresses others</label><input id="s_salty" type="range" min="0" max="5" step="0.1" value="1"><output id="s_salty_o"></output></div>
+    <div class="row"><label>bitter suppresses others</label><input id="s_bitter" type="range" min="0" max="5" step="0.1" value="1"><output id="s_bitter_o"></output></div>
+    <div class="row"><button id="s_reset">all equal (1)</button><button id="s_try">set sweet strong, others weak</button></div>
+    <div class="kv" id="s_kv"></div>
+  </div><div><svg id="c_mix" viewBox="0 0 520 300"></svg>
+    <div class="legend"><span><i style="background:#e3b341"></i>model</span><span><i style="background:#7aa2f7"></i>published</span></div></div></div>
+  <p class="note" id="s_stat"></p>
+</div>
+</div>
+<script>
+const DATA = {"transport": {"D": 1e-09, "slab_um": 600.0, "x_um": [1.0, 7.0, 13.0, 19.0, 25.0, 31.0, 37.0, 43.0, 49.0, 55.0, 61.0, 67.0, 73.0, 79.0, 85.0, 91.0, 97.0, 103.0, 109.0, 115.0, 121.0, 127.0, 133.0, 139.0, 145.0, 151.0, 157.0, 163.0, 169.0, 175.0, 181.0, 187.0, 193.0, 199.0, 205.0, 211.0, 217.0, 223.0, 229.0, 235.0, 241.0, 247.0, 253.0, 259.0, 265.0, 271.0, 277.0, 283.0, 289.0, 295.0, 301.0, 307.0, 313.0, 319.0, 325.0, 331.0, 337.0, 343.0, 349.0, 355.0, 361.0, 367.0, 373.0, 379.0, 385.0, 391.0, 397.0, 403.0, 409.0, 415.0, 421.0, 427.0, 433.0, 439.0, 445.0, 451.0, 457.0, 463.0, 469.0, 475.0, 481.0, 487.0, 493.0, 499.0, 505.0, 511.0, 517.0, 523.0, 529.0, 535.0, 541.0, 547.0, 553.0, 559.0, 565.0, 571.0, 577.0, 583.0, 589.0, 595.0], "times": [0.25, 0.5, 1, 2, 4, 8, 16], "profiles": {"0.25": {"num": [0.96417, 0.75324, 0.55946, 0.39389, 0.26228, 0.1649, 0.09777, 0.05462, 0.02875, 0.01426, 0.00666, 0.00294, 0.00122, 0.00048, 0.00018, 6e-05, 2e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "exact": [0.96433, 0.75424, 0.56099, 0.39549, 0.26355, 0.16564, 0.09799, 0.05448, 0.02843, 0.01391, 0.00637, 0.00273, 0.0011, 0.00041, 0.00014, 5e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max_err": 0.001623583406699658, "closed_end": 1.3386258936577868e-158}, "0.5": {"num": [0.97472, 0.82444, 0.68038, 0.54718, 0.42839, 0.3262, 0.24139, 0.1735, 0.12105, 0.08195, 0.05381, 0.03426, 0.02115, 0.01266, 0.00734, 0.00413, 0.00225, 0.00119, 0.00061, 0.0003, 0.00015, 7e-05, 3e-05, 1e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "exact": [0.97477, 0.82481, 0.681, 0.54795, 0.4292, 0.32694, 0.24198, 0.1739, 0.12126, 0.08199, 0.05373, 0.03411, 0.02097, 0.01248, 0.00719, 0.00401, 0.00216, 0.00113, 0.00057, 0.00028, 0.00013, 6e-05, 3e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max_err": 0.0008094694969377203, "closed_end": 2.815684304619609e-80}, "1": {"num": [0.98214, 0.87549, 0.77105, 0.67063, 0.57578, 0.48779, 0.40764, 0.33592, 0.27289, 0.21849, 0.17237, 0.13396, 0.10254, 0.0773, 0.05738, 0.04193, 0.03016, 0.02136, 0.01489, 0.01021, 0.00689, 0.00458, 0.00299, 0.00192, 0.00122, 0.00076, 0.00046, 0.00028, 0.00017, 0.0001, 6e-05, 3e-05, 2e-05, 1e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "exact": [0.98216, 0.87562, 0.77129, 0.67094, 0.57615, 0.4882, 0.40804, 0.3363, 0.27322, 0.21876, 0.17257, 0.13409, 0.10261, 0.07731, 0.05735, 0.04187, 0.03008, 0.02127, 0.0148, 0.01013, 0.00682, 0.00451, 0.00294, 0.00188, 0.00119, 0.00073, 0.00045, 0.00027, 0.00016, 9e-05, 5e-05, 3e-05, 2e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max_err": 0.00040475755887436904, "closed_end": 4.846411842405485e-41}, "2": {"num": [0.98738, 0.91182, 0.83706, 0.76374, 0.69248, 0.62385, 0.55834, 0.49637, 0.43828, 0.38431, 0.33461, 0.28926, 0.24825, 0.2115, 0.17885, 0.15012, 0.12505, 0.10337, 0.08479, 0.06902, 0.05574, 0.04467, 0.03551, 0.02801, 0.02191, 0.01701, 0.01309, 0.01, 0.00758, 0.00569, 0.00424, 0.00314, 0.0023, 0.00167, 0.00121, 0.00086, 0.00061, 0.00043, 0.0003, 0.00021, 0.00014, 0.0001, 7e-05, 4e-05, 3e-05, 2e-05, 1e-05, 1e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "exact": [0.98738, 0.91187, 0.83714, 0.76386, 0.69263, 0.62403, 0.55853, 0.49657, 0.43848, 0.3845, 0.3348, 0.28943, 0.24841, 0.21163, 0.17896, 0.1502, 0.1251, 0.1034, 0.08481, 0.06902, 0.05573, 0.04464, 0.03547, 0.02796, 0.02187, 0.01696, 0.01305, 0.00996, 0.00754, 0.00566, 0.00421, 0.00311, 0.00228, 0.00165, 0.00119, 0.00085, 0.0006, 0.00042, 0.00029, 0.0002, 0.00014, 9e-05, 6e-05, 4e-05, 3e-05, 2e-05, 1e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max_err": 0.00020235681091268498, "closed_end": 2.381600164396346e-21}, "4": {"num": [0.99108, 0.9376, 0.88441, 0.83173, 0.7798, 0.72883, 0.67904, 0.6306, 0.58371, 0.53851, 0.49514, 0.45371, 0.41431, 0.377, 0.34185, 0.30887, 0.27806, 0.24942, 0.22291, 0.19847, 0.17606, 0.15559, 0.13698, 0.12014, 0.10497, 0.09136, 0.0792, 0.0684, 0.05883, 0.05041, 0.04302, 0.03657, 0.03096, 0.02611, 0.02193, 0.01834, 0.01528, 0.01268, 0.01048, 0.00862, 0.00707, 0.00577, 0.00469, 0.0038, 0.00306, 0.00246, 0.00197, 0.00157, 0.00124, 0.00098, 0.00077, 0.0006, 0.00047, 0.00037, 0.00028, 0.00022, 0.00017, 0.00013, 0.0001, 7e-05, 6e-05, 4e-05, 3e-05, 2e-05, 2e-05, 1e-05, 1e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "exact": [0.99108, 0.93762, 0.88444, 0.83177, 0.77985, 0.7289, 0.67911, 0.63069, 0.5838, 0.53861, 0.49524, 0.45381, 0.41441, 0.3771, 0.34195, 0.30896, 0.27815, 0.2495, 0.22297, 0.19853, 0.17611, 0.15564, 0.13702, 0.12017, 0.10499, 0.09137, 0.07921, 0.0684, 0.05883, 0.0504, 0.04301, 0.03655, 0.03094, 0.02609, 0.02191, 0.01832, 0.01526, 0.01266, 0.01046, 0.0086, 0.00705, 0.00575, 0.00467, 0.00378, 0.00305, 0.00245, 0.00196, 0.00156, 0.00123, 0.00097, 0.00076, 0.0006, 0.00047, 0.00036, 0.00028, 0.00022, 0.00016, 0.00013, 0.0001, 7e-05, 5e-05, 4e-05, 3e-05, 2e-05, 2e-05, 1e-05, 1e-05, 1e-05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max_err": 0.0001011811411548158, "closed_end": 1.9703444711799323e-11}, "8": {"num": [0.99369, 0.95586, 0.91813, 0.88058, 0.8433, 0.80637, 0.76987, 0.73386, 0.69844, 0.66366, 0.62959, 0.59629, 0.56381, 0.53222, 0.50154, 0.47183, 0.44312, 0.41543, 0.38879, 0.36322, 0.33873, 0.31532, 0.29301, 0.27177, 0.25162, 0.23254, 0.2145, 0.1975, 0.1815, 0.16649, 0.15243, 0.13929, 0.12705, 0.11565, 0.10508, 0.09529, 0.08624, 0.0779, 0.07023, 0.06319, 0.05675, 0.05086, 0.04549, 0.04061, 0.03618, 0.03217, 0.02854, 0.02528, 0.02234, 0.0197, 0.01734, 0.01523, 0.01335, 0.01168, 0.0102, 0.00889, 0.00773, 0.0067, 0.00581, 0.00502, 0.00433, 0.00372, 0.0032, 0.00274, 0.00234, 0.002, 0.0017, 0.00145, 0.00123, 0.00104, 0.00088, 0.00074, 0.00062, 0.00052, 0.00044, 0.00037, 0.0003, 0.00025, 0.00021, 0.00017, 0.00014, 0.00012, 0.0001, 8e-05, 7e-05, 5e-05, 4e-05, 4e-05, 3e-05, 2e-05, 2e-05, 2e-05, 1e-05, 1e-05, 1e-05, 1e-05, 1e-05, 1e-05, 0.0, 0.0], "exact": [0.99369, 0.95587, 0.91814, 0.8806, 0.84332, 0.8064, 0.7699, 0.7339, 0.69848, 0.6637, 0.62963, 0.59633, 0.56386, 0.53227, 0.50159, 0.47188, 0.44317, 0.41548, 0.38884, 0.36327, 0.33877, 0.31537, 0.29305, 0.27182, 0.25166, 0.23257, 0.21453, 0.19753, 0.18153, 0.16651, 0.15245, 0.13931, 0.12706, 0.11566, 0.10509, 0.0953, 0.08625, 0.07791, 0.07023, 0.06319, 0.05674, 0.05085, 0.04549, 0.0406, 0.03617, 0.03216, 0.02853, 0.02527, 0.02233, 0.01969, 0.01733, 0.01522, 0.01334, 0.01167, 0.01019, 0.00888, 0.00772, 0.00669, 0.0058, 0.00501, 0.00432, 0.00372, 0.00319, 0.00273, 0.00234, 0.00199, 0.0017, 0.00144, 0.00122, 0.00103, 0.00087, 0.00074, 0.00062, 0.00052, 0.00043, 0.00036, 0.0003, 0.00025, 0.00021, 0.00017, 0.00014, 0.00012, 0.0001, 8e-05, 7e-05, 5e-05, 4e-05, 4e-05, 3e-05, 2e-05, 2e-05, 2e-05, 1e-05, 1e-05, 1e-05, 1e-05, 1e-05, 0.0, 0.0, 0.0], "max_err": 5.058792462353523e-05, "closed_end": 2.101435956012452e-06}, "16": {"num": [0.99554, 0.96878, 0.94206, 0.91541, 0.88885, 0.86241, 0.83613, 0.81003, 0.78413, 0.75848, 0.73309, 0.70798, 0.68319, 0.65874, 0.63465, 0.61094, 0.58763, 0.56474, 0.54228, 0.52028, 0.49876, 0.47771, 0.45716, 0.43711, 0.41758, 0.39858, 0.38011, 0.36217, 0.34477, 0.32791, 0.3116, 0.29583, 0.28061, 0.26593, 0.25178, 0.23817, 0.22509, 0.21253, 0.20048, 0.18894, 0.17789, 0.16734, 0.15726, 0.14765, 0.13849, 0.12978, 0.1215, 0.11364, 0.10619, 0.09912, 0.09244, 0.08613, 0.08017, 0.07454, 0.06925, 0.06427, 0.05958, 0.05519, 0.05107, 0.0472, 0.04359, 0.04022, 0.03707, 0.03413, 0.03139, 0.02884, 0.02648, 0.02428, 0.02225, 0.02036, 0.01862, 0.01701, 0.01552, 0.01415, 0.01289, 0.01173, 0.01067, 0.00969, 0.0088, 0.00798, 0.00723, 0.00655, 0.00593, 0.00537, 0.00486, 0.0044, 0.00399, 0.00362, 0.00328, 0.00299, 0.00273, 0.0025, 0.00229, 0.00212, 0.00198, 0.00185, 0.00176, 0.00168, 0.00163, 0.0016], "exact": [0.99554, 0.96879, 0.94207, 0.91541, 0.88885, 0.86242, 0.83614, 0.81004, 0.78415, 0.75849, 0.7331, 0.708, 0.68321, 0.65876, 0.63467, 0.61096, 0.58765, 0.56476, 0.54231, 0.52031, 0.49878, 0.47773, 0.45718, 0.43714, 0.41761, 0.3986, 0.38013, 0.36219, 0.34479, 0.32794, 0.31162, 0.29586, 0.28063, 0.26595, 0.2518, 0.23819, 0.2251, 0.21254, 0.20049, 0.18895, 0.17791, 0.16735, 0.15727, 0.14766, 0.1385, 0.12979, 0.12151, 0.11365, 0.10619, 0.09913, 0.09244, 0.08613, 0.08017, 0.07454, 0.06925, 0.06426, 0.05958, 0.05518, 0.05106, 0.0472, 0.04359, 0.04021, 0.03706, 0.03412, 0.03138, 0.02883, 0.02647, 0.02427, 0.02223, 0.02035, 0.0186, 0.01699, 0.0155, 0.01412, 0.01286, 0.0117, 0.01063, 0.00965, 0.00875, 0.00792, 0.00717, 0.00648, 0.00585, 0.00528, 0.00476, 0.00428, 0.00385, 0.00346, 0.0031, 0.00278, 0.00249, 0.00223, 0.00199, 0.00178, 0.00159, 0.00141, 0.00126, 0.00112, 0.00099, 0.00088], "max_err": 0.0007835110104964136, "closed_end": 0.0007962301575908132}}, "depth_um": 50.0, "series_t": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8, 4.0, 4.2, 4.4, 4.6, 4.8, 5.0, 5.2, 5.4, 5.6, 5.8, 6.0, 6.2, 6.4, 6.6, 6.8, 7.0, 7.2, 7.4, 7.6, 7.8, 8.0, 8.2, 8.4, 8.6, 8.8, 9.0, 9.2, 9.4, 9.6, 9.8, 10.0, 10.2, 10.4, 10.6, 10.8, 11.0, 11.2, 11.4, 11.6, 11.8, 12.0, 12.2, 12.4, 12.6, 12.8, 13.0, 13.2, 13.4, 13.6, 13.8, 14.0, 14.2, 14.4, 14.6, 14.8, 15.0, 15.2, 15.4, 15.6, 15.8, 16.0], "series_c": [0.0, 0.01296, 0.07726, 0.14882, 0.21112, 0.26335, 0.30724, 0.34452, 0.37659, 0.4045, 0.42905, 0.45085, 0.47036, 0.48796, 0.50393, 0.51851, 0.53188, 0.54421, 0.55561, 0.56621, 0.57608, 0.58531, 0.59397, 0.60211, 0.60978, 0.61702, 0.62388, 0.63038, 0.63656, 0.64243, 0.64804, 0.65338, 0.65849, 0.66338, 0.66807, 0.67257, 0.67689, 0.68104, 0.68504, 0.68889, 0.6926, 0.69619, 0.69965, 0.70299, 0.70623, 0.70936, 0.7124, 0.71534, 0.71819, 0.72096, 0.72365, 0.72627, 0.72881, 0.73128, 0.73368, 0.73602, 0.7383, 0.74053, 0.74269, 0.74481, 0.74687, 0.74888, 0.75085, 0.75277, 0.75465, 0.75648, 0.75827, 0.76003, 0.76175, 0.76343, 0.76507, 0.76669, 0.76827, 0.76981, 0.77133, 0.77282, 0.77428, 0.77571, 0.77711, 0.77849, 0.77984]}, "bank_k": {"sweet": 189.73665961010278, "sour": 2.0, "salty": 63.24555320336759, "bitter": 0.1}, "thr_pub": {"sweet": 9.486832980505138, "sour": 0.1, "salty": 3.1622776601683795, "bitter": 0.005}, "peak": 5.0, "k_over": 20.0, "pores": {"mean": 193.0, "sd": 133.0, "lo": 36.0, "hi": 511.0, "n": 10}, "papillae": {"mean": 41.1, "lo": 22.1, "hi": 73.6}, "published": {"sweet": 42.7, "salty": 84.5, "sour": 83.2, "bitter": 86.2}, "stim": {"sweet": 560.0, "salty": 320.0, "sour": 10.0, "bitter": 0.18}, "exponent_range": {"sweet": [1.3, 1.5], "salty": [1.3, 1.5], "sour": [1.0, 1.1], "bitter": [1.0, 1.1]}, "mixture": {"n": 5000, "sweet_least_pct": 22.52, "same_order_pct": 3.94, "symmetric": {"sweet": 67.3, "salty": 67.3, "sour": 67.3, "bitter": 67.3}}};
+// Core maths for the demo page. A direct JavaScript port of taste_observer/observer.py and mixture.py (the formulas only);
+// tests/test_demo_core.py runs this file in node and compares it with the Python package, so the two cannot drift apart.
+(function (root) {
+  "use strict";
+  var QUALS = ["sweet", "sour", "salty", "bitter"];
+
+  function hill(c, k, n) {
+    n = n || 1;
+    if (!(k > 0) || !(n > 0)) throw new Error("k and n must be positive");
+    if (c < 0) throw new Error("concentration cannot be negative");
+    if (c === 0) return 0;
+    var cn = Math.pow(c, n);
+    return cn / (cn + Math.pow(k, n));
+  }
+
+  // Mean event rate per second: pores x area x gain x peak-rate-per-pore x hill(c).
+  function meanRate(c, k, pores, gain, area, peak, n) {
+    return pores * area * gain * peak * hill(c, k, n);
+  }
+
+  function dprime(muSignal, muBackground) {
+    if (muSignal < 0 || muBackground < 0) throw new Error("expected counts must be non-negative");
+    return 2 * (Math.sqrt(muSignal) - Math.sqrt(muBackground));
+  }
+
+  // Closed form of the Python bisection: smallest concentration giving d' against a fixed background rate.
+  function detectionThreshold(k, pores, gain, area, peak, windowS, d, bgHz, n) {
+    n = n || 1;
+    var bg = (bgHz || 0) * windowS;
+    var need = Math.pow(d / 2 + Math.sqrt(bg), 2) - bg;       // signal count needed above the background
+    var cap = pores * area * gain * peak * windowS;           // count at saturation
+    var h = need / cap;
+    if (h >= 1) return Infinity;
+    if (h <= 0) return 0;
+    return k * Math.pow(h / (1 - h), 1 / n);
+  }
+
+  // Asymmetric competition: response_q = cap * d_q / (1 + sum_{j != q} s_j d_j). Suppression of q in the full mixture
+  // versus alone (alone: the other drives are zero) is therefore 100 * others / (1 + others).
+  function suppressionPct(drives, strength, q) {
+    var others = 0;
+    for (var i = 0; i < QUALS.length; i++) {
+      var j = QUALS[i];
+      if (j !== q) others += strength[j] * drives[j];
+    }
+    return 100 * others / (1 + others);
+  }
+
+  function sweetStrictlyLeast(supp, relTol) {
+    relTol = relTol === undefined ? 1e-6 : relTol;
+    var s = supp.sweet;
+    for (var i = 0; i < QUALS.length; i++) {
+      var q = QUALS[i];
+      if (q === "sweet") continue;
+      var v = supp[q];
+      if (!(s < v - relTol * Math.max(1, Math.abs(v)))) return false;
+    }
+    return true;
+  }
+
+  function ranks(vals) {
+    var idx = vals.map(function (v, i) { return [v, i]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var r = new Array(vals.length);
+    idx.forEach(function (p, pos) { r[p[1]] = pos; });
+    return r;
+  }
+
+  function corr(a, b) {
+    var n = a.length, ma = a.reduce(function (x, y) { return x + y; }, 0) / n, mb = b.reduce(function (x, y) { return x + y; }, 0) / n;
+    var sa = 0, sb = 0, sab = 0;
+    for (var i = 0; i < n; i++) { sa += (a[i] - ma) * (a[i] - ma); sb += (b[i] - mb) * (b[i] - mb); sab += (a[i] - ma) * (b[i] - mb); }
+    return sab / Math.sqrt(sa * sb);
+  }
+
+  // Spearman rank agreement with the published values; NaN when the model values are all tied (no ranking exists).
+  function rankAgreement(supp, published) {
+    var qs = QUALS.filter(function (q) { return q in supp && q in published; });
+    var vals = qs.map(function (q) { return supp[q]; });
+    var spread = Math.max.apply(null, vals) - Math.min.apply(null, vals);
+    if (spread <= 1e-9 * Math.max(1, Math.max.apply(null, vals.map(Math.abs)))) return NaN;
+    return corr(ranks(vals), ranks(qs.map(function (q) { return published[q]; })));
+  }
+
+  // One Poisson draw: Knuth for small means, a rounded normal for large ones.
+  function poisson(mu, rnd) {
+    rnd = rnd || Math.random;
+    if (mu <= 0) return 0;
+    if (mu < 30) {
+      var L = Math.exp(-mu), k = 0, p = 1;
+      do { k++; p *= rnd(); } while (p > L);
+      return k - 1;
+    }
+    var u1 = Math.max(rnd(), 1e-12), u2 = rnd();
+    var z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    return Math.max(0, Math.round(mu + Math.sqrt(mu) * z));
+  }
+
+  var api = { QUALS: QUALS, hill: hill, meanRate: meanRate, dprime: dprime, detectionThreshold: detectionThreshold,
+              suppressionPct: suppressionPct, sweetStrictlyLeast: sweetStrictlyLeast, rankAgreement: rankAgreement, poisson: poisson };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.TasteCore = api;
+})(typeof window !== "undefined" ? window : this);
+
+(function(){
+"use strict";
+var T=window.TasteCore, D=DATA, Q=T.QUALS, $=function(id){return document.getElementById(id);};
+var NS="http://www.w3.org/2000/svg";
+function fmt(x,d){ if(!isFinite(x)) return x>0?"∞":"–"; var a=Math.abs(x); if(a!==0&&(a<0.01||a>=1e4)) return x.toExponential(2); return x.toFixed(d===undefined?(a<10?3:a<100?2:1):d); }
+function svg(el,html){ el.innerHTML=html; }
+function lin(v,a,b,A,B){ return A+(v-a)/(b-a)*(B-A); }
+function path(pts){ return pts.map(function(p,i){return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1);}).join(" "); }
+var FG="var(--fg)", MUT="var(--mut)", BD="var(--bd)";
+
+/* ---------- panel 1: transport ---------- */
+var P=D.transport, tsel=$("t_time");
+function drawTrans(){
+  var i=+tsel.value, t=P.times[i], pr=P.profiles[String(t)];
+  $("t_time_o").textContent=t+" s";
+  var W=620,H=230,L=46,R=10,Tp=10,B=34, xs=P.x_um, xmax=xs[xs.length-1];
+  var s='<rect x="'+L+'" y="'+Tp+'" width="'+(W-L-R)+'" height="'+(H-Tp-B)+'" fill="none" stroke="'+BD+'"/>';
+  [0,0.25,0.5,0.75,1].forEach(function(v){var y=lin(v,0,1,H-B,Tp);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="'+BD+'" stroke-dasharray="2 4"/><text x="'+(L-6)+'" y="'+(y+4)+'" fill="'+MUT+'" font-size="11" text-anchor="end">'+v+'</text>';});
+  [0,100,200,300,400,500,600].forEach(function(v){var x=lin(v,0,xmax,L,W-R);s+='<text x="'+x+'" y="'+(H-B+16)+'" fill="'+MUT+'" font-size="11" text-anchor="middle">'+v+'</text>';});
+  s+='<text x="'+((L+W-R)/2)+'" y="'+(H-4)+'" fill="'+MUT+'" font-size="11.5" text-anchor="middle">depth below the surface (µm)</text><text transform="rotate(-90)" x="'+(-(Tp+H-B)/2)+'" y="12" fill="'+MUT+'" font-size="11.5" text-anchor="middle">concentration ÷ sip concentration</text>';
+  var ex=xs.map(function(x,j){return [lin(x,0,xmax,L,W-R),lin(pr.exact[j],0,1,H-B,Tp)];}), nu=xs.map(function(x,j){return [lin(x,0,xmax,L,W-R),lin(pr.num[j],0,1,H-B,Tp)];});
+  s+='<path d="'+path(ex)+'" fill="none" stroke="#7aa2f7" stroke-width="3" opacity=".9"/><path d="'+path(nu)+'" fill="none" stroke="#e3b341" stroke-width="2" stroke-dasharray="5 3"/>';
+  var xd=lin(P.depth_um,0,xmax,L,W-R); s+='<line x1="'+xd+'" x2="'+xd+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="'+MUT+'" stroke-dasharray="1 3"/><text x="'+(xd+4)+'" y="'+(Tp+12)+'" fill="'+MUT+'" font-size="10.5">'+P.depth_um+' µm</text>';
+  svg($("c_trans"),s);
+  var k=P.series_t.findIndex(function(v){return v>=t;}); if(k<0)k=P.series_t.length-1;
+  var tt=1e-6*P.depth_um*P.depth_um/ P.D*1e-6*1e6; // L²/D in seconds, L in m
+  var Lm=P.depth_um*1e-6, tc=Lm*Lm/P.D;
+  var late=pr.closed_end>1e-4;
+  $("t_kv").innerHTML='<span>solver vs closed form, largest difference</span><b>'+fmt(pr.max_err,4)+' of the sip concentration</b>'+
+    '<span>expected from the layer\'s closed end alone</span><b>'+fmt(pr.closed_end,4)+(late?'  (the front has reached the end: the comparison no longer applies)':'  (negligible)')+'</b>'+
+    '<span>at '+P.depth_um+' µm depth now</span><b>'+fmt(P.series_c[k],3)+' of the sip concentration</b>'+
+    '<span>diffusion time to '+P.depth_um+' µm (L²/D)</span><b>'+fmt(tc,2)+' s</b>';
+}
+tsel.addEventListener("input",drawTrans);
+
+/* ---------- panel 2: one person ---------- */
+function pk(q){return D.bank_k[q];}
+var refPores=D.pores.mean, area=1, win=1, peak=D.peak;
+function drawDose(){
+  var q=$("p_q").value, pores=+$("p_pores").value, gain=+$("p_gain").value, c=Math.pow(10,+$("p_c").value);
+  $("p_pores_o").textContent=pores+" /cm²"; $("p_gain_o").textContent=gain.toFixed(2); $("p_c_o").textContent=fmt(c)+" mM";
+  var k=pk(q), mu=T.meanRate(c,k,pores,gain,area,peak)*win, muRef=T.meanRate(c,k,refPores,1,area,peak)*win;
+  var thr=T.detectionThreshold(k,pores,gain,area,peak,win,1,0), thrRef=T.detectionThreshold(k,refPores,1,area,peak,win,1,0), pub=D.thr_pub[q];
+  var W=520,H=300,L=52,R=12,Tp=12,B=40, xmin=-3,xmax=3, cap=pores*gain*peak*win, capRef=refPores*peak*win;
+  var ymin=-2, ymax=Math.ceil(Math.log10(Math.max(cap,capRef)))+0.2;
+  function X(lc){return lin(lc,xmin,xmax,L,W-R);} function Y(v){return lin(Math.log10(Math.max(v,1e-9)),ymin,ymax,H-B,Tp);}
+  var s='<rect x="'+L+'" y="'+Tp+'" width="'+(W-L-R)+'" height="'+(H-Tp-B)+'" fill="none" stroke="'+BD+'"/>';
+  for(var e=xmin;e<=xmax;e++){s+='<text x="'+X(e)+'" y="'+(H-B+16)+'" fill="'+MUT+'" font-size="11" text-anchor="middle">1e'+e+'</text><line x1="'+X(e)+'" x2="'+X(e)+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="'+BD+'" stroke-dasharray="2 4"/>';}
+  for(var e2=Math.ceil(ymin);e2<=Math.floor(ymax);e2++){s+='<text x="'+(L-6)+'" y="'+(Y(Math.pow(10,e2))+4)+'" fill="'+MUT+'" font-size="11" text-anchor="end">1e'+e2+'</text><line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(Math.pow(10,e2))+'" y2="'+Y(Math.pow(10,e2))+'" stroke="'+BD+'" stroke-dasharray="2 4"/>';}
+  s+='<text x="'+((L+W-R)/2)+'" y="'+(H-6)+'" fill="'+MUT+'" font-size="11.5" text-anchor="middle">concentration (mM)</text><text transform="rotate(-90)" x="'+(-(Tp+H-B)/2)+'" y="14" fill="'+MUT+'" font-size="11.5" text-anchor="middle">expected events in 1 s over 1 cm²</text>';
+  function curve(po,ga){var pts=[];for(var lc=xmin;lc<=xmax+1e-9;lc+=0.05){pts.push([X(lc),Y(T.meanRate(Math.pow(10,lc),k,po,ga,area,peak)*win)]);}return pts;}
+  s+='<path d="'+path(curve(refPores,1))+'" fill="none" stroke="#9a9aa3" stroke-width="2"/><path d="'+path(curve(pores,gain))+'" fill="none" stroke="#e3b341" stroke-width="2.5"/>';
+  if(isFinite(pub)&&pub>0){var xp=X(Math.log10(pub)); s+='<line x1="'+xp+'" x2="'+xp+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="#f0883e" stroke-dasharray="4 3"/><text x="'+(xp+4)+'" y="'+(Tp+12)+'" fill="#f0883e" font-size="10.5">published detection threshold</text>';}
+  if(isFinite(thr)&&thr>0){var xt=X(Math.log10(thr)); s+='<line x1="'+xt+'" x2="'+xt+'" y1="'+Tp+'" y2="'+(H-B)+'" stroke="#e3b341" stroke-dasharray="1 3"/><text x="'+(xt+4)+'" y="'+(Tp+26)+'" fill="#e3b341" font-size="10.5">model d′=1</text>';}
+  var xc=X(Math.log10(c)); s+='<circle cx="'+xc+'" cy="'+Y(mu)+'" r="5" fill="#e3b341"/>';
+  svg($("c_dose"),s);
+  $("p_kv").innerHTML='<span>expected events in 1 s</span><b>'+fmt(mu,2)+'</b><span>same, reference person</span><b>'+fmt(muRef,2)+'</b><span>ratio (this ÷ reference)</span><b>'+fmt(mu/muRef,2)+'×  = pores × gain</b>'+
+    '<span>model detection threshold (d′ = 1)</span><b>'+fmt(thr)+' mM</b><span>published human threshold</span><b>'+fmt(pub)+' mM</b><span>model is more sensitive by</span><b>'+(isFinite(thr)&&thr>0?fmt(pub/thr,0)+'×':'–')+'</b>';
+}
+var rnd=function(){return Math.random();};
+$("p_draw").addEventListener("click",function(){
+  var q=$("p_q").value, pores=+$("p_pores").value, gain=+$("p_gain").value, c=Math.pow(10,+$("p_c").value);
+  var mu=T.meanRate(c,pk(q),pores,gain,area,peak)*win, a=[],i; for(i=0;i<5;i++) a.push(T.poisson(mu,rnd));
+  $("p_draw_o").textContent="five draws at mean "+fmt(mu,2)+": "+a.join(", ")+"  (Poisson: variance equals the mean)";
+});
+["p_q","p_pores","p_gain","p_c"].forEach(function(id){$(id).addEventListener("input",drawDose);});
+
+/* ---------- panel 3: mixtures ---------- */
+var drives={}; Q.forEach(function(q){drives[q]=T.hill(D.stim[q],pk(q));});
+function strengths(){var s={}; Q.forEach(function(q){s[q]=+$("s_"+q).value;}); return s;}
+function drawMix(){
+  var st=strengths(); Q.forEach(function(q){$("s_"+q+"_o").textContent=st[q].toFixed(1);});
+  var sp={}; Q.forEach(function(q){sp[q]=T.suppressionPct(drives,st,q);});
+  var W=520,H=300,L=50,R=12,Tp=14,B=48, bw=(W-L-R)/Q.length;
+  var s='<rect x="'+L+'" y="'+Tp+'" width="'+(W-L-R)+'" height="'+(H-Tp-B)+'" fill="none" stroke="'+BD+'"/>';
+  [0,25,50,75,100].forEach(function(v){var y=lin(v,0,100,H-B,Tp);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="'+BD+'" stroke-dasharray="2 4"/><text x="'+(L-6)+'" y="'+(y+4)+'" fill="'+MUT+'" font-size="11" text-anchor="end">'+v+'</text>';});
+  s+='<text transform="rotate(-90)" x="'+(-(Tp+H-B)/2)+'" y="13" fill="'+MUT+'" font-size="11.5" text-anchor="middle">suppression in the 4-taste mixture (%)</text>';
+  Q.forEach(function(q,i){
+    var x0=L+i*bw+bw*0.14, w=bw*0.34, ym=lin(sp[q],0,100,H-B,Tp), yp=lin(D.published[q],0,100,H-B,Tp);
+    s+='<rect x="'+x0+'" y="'+ym+'" width="'+w+'" height="'+(H-B-ym)+'" fill="#e3b341" opacity=".9"/><rect x="'+(x0+w+4)+'" y="'+yp+'" width="'+w+'" height="'+(H-B-yp)+'" fill="#7aa2f7" opacity=".9"/>';
+    s+='<text x="'+(x0+w/2)+'" y="'+(ym-4)+'" fill="'+FG+'" font-size="10.5" text-anchor="middle">'+sp[q].toFixed(0)+'</text><text x="'+(x0+w+4+w/2)+'" y="'+(yp-4)+'" fill="'+FG+'" font-size="10.5" text-anchor="middle">'+D.published[q].toFixed(1)+'</text>';
+    s+='<text x="'+(L+i*bw+bw/2)+'" y="'+(H-B+16)+'" fill="'+FG+'" font-size="12" text-anchor="middle">'+q+'</text>';
+  });
+  svg($("c_mix"),s);
+  var least=T.sweetStrictlyLeast(sp), ra=T.rankAgreement(sp,D.published);
+  var mae=Q.reduce(function(a,q){return a+Math.abs(sp[q]-D.published[q]);},0)/Q.length;
+  $("s_kv").innerHTML='<span>sweet strictly least suppressed?</span><b>'+(least?'<span class="pill ok">yes</span>':'<span class="pill no">no</span>')+'</b><span>rank agreement with published</span><b>'+(isNaN(ra)?'none (all model values tied)':ra.toFixed(2))+'</b><span>mean absolute error</span><b>'+mae.toFixed(1)+' percentage points</b>';
+}
+Q.forEach(function(q){$("s_"+q).addEventListener("input",drawMix);});
+$("s_reset").addEventListener("click",function(){Q.forEach(function(q){$("s_"+q).value=1;});drawMix();});
+$("s_try").addEventListener("click",function(){Q.forEach(function(q){$("s_"+q).value=(q==="sweet"?3:0.5);});drawMix();});
+var m=D.mixture;
+$("s_stat").innerHTML='<b>The result that matters:</b> with strengths drawn at random (uniform 0 to 5, '+m.n+' draws, computed at build time), sweet came out strictly least suppressed in <b>'+m.sweet_least_pct.toFixed(1)+'%</b> of draws (chance for one of four tastes: 25%), and the full published ordering of all four in <b>'+m.same_order_pct.toFixed(1)+'%</b> (chance: 4.2%). You can dial in strengths that match, but they are free inputs, so that is fitting, not an explanation. Independent channels predict 0% suppression; a symmetric shared pool predicts '+m.symmetric.sweet.toFixed(0)+'% for every taste.';
+
+drawTrans(); drawDose(); drawMix();
+})();
+</script></body></html>
